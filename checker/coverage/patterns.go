@@ -26,11 +26,11 @@ func Patterns() []Pattern {
 		if edit.Annotation || edit.Extension {
 			continue
 		}
-		if i, ok := firstMatch(edit, len(metaschema.NonContracts), func(i int) string { return metaschema.NonContracts[i].Pattern }); ok {
+		if i, ok := firstMatchOf(edit, len(metaschema.NonContracts), nonContractPattern); ok {
 			nonContractCounts[i]++
 			continue
 		}
-		if i, ok := firstMatch(edit, len(Waivers), func(i int) string { return Waivers[i].Pattern }); ok {
+		if i, ok := firstMatchOf(edit, len(Waivers), waiverPattern); ok {
 			waiverCounts[i]++
 		}
 	}

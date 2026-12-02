@@ -51,11 +51,13 @@ func RequestPropertyWriteOnlyReadOnlyCheck(diffReport *diff.Diff, operationsSour
 						id = RequestOptionalPropertyBecameWriteOnlyCheckId
 					}
 				}
+				// the change is the property becoming or ceasing to be
+				// writeOnly, so writeOnly cannot excuse it
 				result = append(result, p.newChange(
 					id,
 					[]any{propName},
 					"",
-				).WithSources(propBaseSource, propRevisionSource))
+				).withoutGuard(GuardWriteOnly).WithSources(propBaseSource, propRevisionSource))
 			}
 
 			if readOnlyDiff := p.propertyDiff.ReadOnlyDiff; readOnlyDiff != nil {

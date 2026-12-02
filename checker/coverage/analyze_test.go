@@ -55,16 +55,42 @@ func TestAnalyze_Uncovered(t *testing.T) {
 func TestAnalyze_Waived(t *testing.T) {
 	edits := coverage.Analyze(nil)
 
-	open := find(t, edits, "webhooks.*.*.requestBody.content.*.schema.maxLength", "decrease")
+	open := find(t, edits, "paths.*.*.parameters.*.style", "change")
 	require.Equal(t, coverage.Waived, open.Status)
 	require.Equal(t, coverage.CategoryOpen, open.Category)
 	require.NotEmpty(t, open.Reason)
-	require.Equal(t, "webhook-max-length-decreased", open.SuggestedId)
+	require.Equal(t, "request-parameter-style-changed", open.SuggestedId)
 
 	resolved := find(t, edits, "components.schemas.*.maxLength", "decrease")
 	require.Equal(t, coverage.Waived, resolved.Status)
 	require.Equal(t, coverage.CategoryResolvedAtUsage, resolved.Category)
 	require.Empty(t, resolved.SuggestedId, "the check belongs at the usage sites, which have their own edits")
+}
+
+// the checker runs the path rules over a modified webhook, so an edit inside
+// one is decided as the same edit in a path is, and a missing check is named
+// after the path check that would cover both
+func TestAnalyze_Webhook(t *testing.T) {
+	edits := coverage.Analyze([]rules.Rule{{
+		Id:        "test-rule",
+		Locations: []string{"paths.*.*.requestBody.content.*.schema.maxLength:decrease"},
+	}})
+
+	covered := find(t, edits, "webhooks.*.*.requestBody.content.*.schema.maxLength", "decrease")
+	require.Equal(t, coverage.Covered, covered.Status)
+	require.Equal(t, []string{"test-rule"}, covered.Checks)
+
+	waived := find(t, edits, "webhooks.*.*.parameters.*.style", "change")
+	require.Equal(t, coverage.Waived, waived.Status)
+	require.Equal(t, find(t, edits, "paths.*.*.parameters.*.style", "change").Reason, waived.Reason)
+	require.Equal(t, "request-parameter-style-changed", waived.SuggestedId)
+
+	nonContract := find(t, edits, "webhooks.*.*.servers.*.url", "change")
+	require.Equal(t, coverage.NonContract, nonContract.Status)
+
+	uncovered := find(t, edits, "webhooks.*.*.requestBody.content.*.schema.maxLength", "increase")
+	require.Equal(t, coverage.Uncovered, uncovered.Status)
+	require.Equal(t, find(t, edits, "paths.*.*.requestBody.content.*.schema.maxLength", "increase").SuggestedId, uncovered.SuggestedId)
 }
 
 // an edit that cannot change which payloads are valid expects no check

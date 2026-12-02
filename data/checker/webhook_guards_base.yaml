@@ -1,0 +1,210 @@
+openapi: 3.1.0
+info:
+  title: Webhook guards
+  version: 1.0.0
+# Each operation is declared as an endpoint and as a webhook. orders: the
+# required list of a property lives in a sibling allOf branch, so removing it
+# removes a required property. tokens: readOnly and writeOnly are relative to
+# the API, which owns the data, so in a webhook they apply on the swapped
+# sides. shipments: Address is shared by an optional and a required use, and
+# only one variant of Carrier requires its own value, while one variant
+# of Parcel requires the weight Parcel declares.
+# profiles: readOnly and writeOnly transitions, judged by who owns the data.
+paths:
+  /orders:
+    post:
+      parameters:
+        - name: X-Meta
+          in: header
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Meta'
+              - $ref: '#/components/schemas/MetaRequired'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Order'
+                - $ref: '#/components/schemas/OrderRequired'
+      responses:
+        "200":
+          description: OK
+  /tokens:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Token'
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ack'
+  /shipments:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Shipment'
+      responses:
+        "200":
+          description: OK
+  /profiles:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Profile'
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileAck'
+webhooks:
+  orderUpdated:
+    post:
+      parameters:
+        - name: X-Meta
+          in: header
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Meta'
+              - $ref: '#/components/schemas/MetaRequired'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Order'
+                - $ref: '#/components/schemas/OrderRequired'
+      responses:
+        "200":
+          description: OK
+  tokenIssued:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Token'
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ack'
+  shipmentSent:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Shipment'
+      responses:
+        "200":
+          description: OK
+  profileUpdated:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Profile'
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileAck'
+components:
+  schemas:
+    Order:
+      type: object
+      properties:
+        status: {type: string}
+        orderId: {type: string}
+        note: {type: string}
+    OrderRequired:
+      required: [orderId]
+    Meta:
+      type: object
+      properties:
+        kind: {type: string}
+        region: {type: string}
+        zone: {type: string}
+    MetaRequired:
+      required: [region]
+    Token:
+      type: object
+      properties:
+        secret: {type: string, writeOnly: true, enum: [a, b]}
+        pin: {type: string, writeOnly: true}
+    Ack:
+      type: object
+      properties:
+        ack: {type: string, readOnly: true, enum: [x, y]}
+    Shipment:
+      type: object
+      properties:
+        billing:
+          allOf:
+            - $ref: '#/components/schemas/Address'
+        shipping:
+          allOf:
+            - $ref: '#/components/schemas/Address'
+            - required: [line2]
+        carrier:
+          oneOf:
+            - $ref: '#/components/schemas/Courier'
+            - $ref: '#/components/schemas/Post'
+        parcel:
+          $ref: '#/components/schemas/Parcel'
+    Address:
+      type: object
+      properties:
+        line1: {type: string}
+        line2: {type: string}
+    Courier:
+      type: object
+      properties:
+        kind: {const: courier}
+        value: {type: string}
+    Post:
+      type: object
+      required: [value]
+      properties:
+        kind: {const: post}
+        value: {type: integer}
+    Parcel:
+      type: object
+      properties:
+        size: {type: string}
+        weight: {type: string}
+      oneOf:
+        - properties:
+            size: {const: small}
+        - required: [weight]
+    Profile:
+      type: object
+      required: [email, ssn]
+      properties:
+        email: {type: string}
+        nickname: {type: string, readOnly: true}
+        ssn: {type: string, readOnly: true}
+    ProfileAck:
+      type: object
+      required: [status, code]
+      properties:
+        status: {type: string}
+        code: {type: string, writeOnly: true}
+        note: {type: string}

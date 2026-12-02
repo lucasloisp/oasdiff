@@ -15,10 +15,35 @@ func firstMatch(edit metaschema.Edit, n int, pattern func(int) string) (int, boo
 	return 0, false
 }
 
+// firstMatchOf is firstMatch over the candidates for the edit, tried in
+// order (see candidates).
+func firstMatchOf(edit metaschema.Edit, n int, pattern func(int) string) (int, bool) {
+	for _, c := range candidates(edit) {
+		if i, ok := firstMatch(c, n, pattern); ok {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+func waiverPattern(i int) string      { return Waivers[i].Pattern }
+func nonContractPattern(i int) string { return metaschema.NonContracts[i].Pattern }
+
 // matchWaiver returns the waiver that accounts for an unchecked edit.
 func matchWaiver(edit metaschema.Edit) (Waiver, bool) {
-	if i, ok := firstMatch(edit, len(Waivers), func(i int) string { return Waivers[i].Pattern }); ok {
+	if i, ok := firstMatchOf(edit, len(Waivers), waiverPattern); ok {
 		return Waivers[i], true
 	}
 	return Waiver{}, false
+}
+
+// matchNonContract returns why an edit cannot change which payloads are
+// valid, if it cannot.
+func matchNonContract(edit metaschema.Edit) (string, bool) {
+	for _, c := range candidates(edit) {
+		if reason, ok := metaschema.NonContractReason(c); ok {
+			return reason, true
+		}
+	}
+	return "", false
 }
