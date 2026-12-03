@@ -79,6 +79,43 @@ func webhookRule(rule BackwardCompatibilityRule) BackwardCompatibilityRule {
 	return rule
 }
 
+// webhookKeepsComment records, for each comment a check gives, whether it
+// still holds in a webhook (true) or explains a verdict from an endpoint's
+// sides, naming what the server returns or what clients send (false).
+// TestWebhookCommentDecisions fails on a comment that is not listed.
+var webhookKeepsComment = map[string]bool{
+	PatternChangedCommentId:                      true,
+	RequestParameterPropertyTypeChangedCommentId: true,
+	ResponseHeaderTypeCompatibleCommentId:        true,
+	WrappedInOneOfOriginalPreservedCommentId:     true,
+	PrefixItemsChangedCommentId:                  true,
+	TypeChangeLooselyTypedCommentId:              true,
+	ComposedNullabilityOneOfCommentId:            true,
+	ComposedNullabilityUntypedBranchCommentId:    true,
+	SecuritySchemeURLChangedCommentId:            true,
+	SunsetDateChangedEarlierCommentId:            true,
+	APISecurityInheritedCommentId:                true,
+	APIGlobalSecurityNotInheritedCommentId:       true,
+
+	commentId(RequestParameterRemovedId):               false,
+	RequiredRequestPropertyWithDefaultCommentId:        false,
+	commentId(ResponseMediaTypeEnumValueAddedId):       false,
+	commentId(ResponseMediaTypeBecameNotEnumId):        false,
+	RequestPropertyBecameReadOnlyCommentId:             false,
+	PatternAddedCommentId:                              false,
+	RequestParameterTypeFormExplodeArrayCommentId:      false,
+	ResponseMediaTypeNameChangedCommentId:              false,
+	commentId(ResponsePropertyEnumValueAddedId):        false,
+	commentId(ResponsePropertyBecameNotEnumId):         false,
+	RequiredInRequestsCommentId:                        false,
+	commentId(RequestBodyMultipleOfGeneralizedId):      false,
+	commentId(RequestPropertyMultipleOfGeneralizedId):  false,
+	commentId(ResponseBodyMultipleOfSpecializedId):     false,
+	commentId(ResponsePropertyMultipleOfSpecializedId): false,
+	ResponsePropertySchemaBecameFalseCommentId:         false,
+	boundSetComment: false,
+}
+
 // reverseByWebhook sets the level of a change in a webhook to what the
 // severity law derives for webhookRule, and returns that rule for the later
 // location steps to judge the change by. The flag is set only if that changed
@@ -89,9 +126,20 @@ func reverseByWebhook(rule BackwardCompatibilityRule, apiChange ApiChange) (Back
 	apiChange.webhook = level != rule.DerivedLevel()
 	if apiChange.webhook {
 		apiChange.Level = level
-		// the check's comment explains the endpoint's verdict, which this
-		// reversed
+		// even a comment webhookKeepsComment keeps explains the endpoint's
+		// verdict, which this reversed
 		apiChange.Comment = ""
 	}
 	return reversed, apiChange
+}
+
+// withoutEndpointComment drops the check's comment from a change in a webhook
+// if it names an endpoint's sides (see webhookKeepsComment). That is a fact
+// about the comment, not the level, so it holds for a level set with
+// --severity-levels too.
+func withoutEndpointComment(apiChange ApiChange) ApiChange {
+	if !webhookKeepsComment[apiChange.Comment] {
+		apiChange.Comment = ""
+	}
+	return apiChange
 }

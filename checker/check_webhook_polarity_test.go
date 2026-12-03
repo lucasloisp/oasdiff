@@ -183,9 +183,10 @@ func TestWebhookPolarityVisibilityGuards(t *testing.T) {
 // response written back to it: a required property becoming writeOnly is no
 // longer sent to subscribers, one ceasing to be readOnly could already be
 // sent, and a property of the subscriber's response becoming readOnly may be
-// ignored or rejected.
+// ignored or rejected. A comment naming an endpoint's sides is dropped.
 func TestWebhookPolarityMutability(t *testing.T) {
 	changes := webhookGuardsChanges(t)
+	l := checker.NewDefaultLocalizer()
 	for _, tc := range []struct {
 		id, text          string
 		endpoint, webhook checker.Level
@@ -200,4 +201,22 @@ func TestWebhookPolarityMutability(t *testing.T) {
 		require.Equal(t, tc.endpoint, changeAt(t, changes, tc.id, "/profiles", tc.text).GetLevel(), "endpoint %s", tc.text)
 		require.Equal(t, tc.webhook, changeAt(t, changes, tc.id, "webhook:profileUpdated", tc.text).GetLevel(), "webhook %s", tc.text)
 	}
+
+	require.Contains(t, changeAt(t, changes, checker.RequestRequiredPropertyBecameNonReadOnly31Id, "/profiles", "`ssn`").GetComment(l), "clients already send it")
+	require.Empty(t, changeAt(t, changes, checker.RequestRequiredPropertyBecameNonReadOnly31Id, "webhook:profileUpdated", "`ssn`").GetComment(l))
+}
+
+// A level set with --severity-levels is the caller's, but a comment naming an
+// endpoint's sides is still dropped from a webhook, and kept on the endpoint.
+func TestWebhookPolarityMutabilityOverriddenLevel(t *testing.T) {
+	changes := webhookGuardsChanges(t, checker.WithSeverityLevels(map[string]checker.Level{checker.RequestRequiredPropertyBecameNonReadOnly31Id: checker.WARN}))
+	l := checker.NewDefaultLocalizer()
+
+	webhook := changeAt(t, changes, checker.RequestRequiredPropertyBecameNonReadOnly31Id, "webhook:profileUpdated", "`ssn`")
+	require.Equal(t, checker.WARN, webhook.GetLevel())
+	require.Empty(t, webhook.GetComment(l))
+
+	endpoint := changeAt(t, changes, checker.RequestRequiredPropertyBecameNonReadOnly31Id, "/profiles", "`ssn`")
+	require.Equal(t, checker.WARN, endpoint.GetLevel())
+	require.Contains(t, endpoint.GetComment(l), "clients already send it")
 }

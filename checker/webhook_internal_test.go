@@ -1,6 +1,9 @@
 package checker
 
 import (
+	"os"
+	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -83,6 +86,40 @@ func TestWebhookMutabilityLevels(t *testing.T) {
 		want, ok := levels[rule.Id]
 		require.True(t, ok, "%s: add its webhook level and why", rule.Id)
 		require.Equal(t, want.level, webhookRule(rule).DerivedLevel(), "%s: %s", rule.Id, want.reason)
+	}
+}
+
+// Every comment a check gives is decided: kept in a webhook, or dropped as
+// naming an endpoint's sides. The comments the checker adds itself, for the
+// guards observed on a change, disclaimers, negation, and webhooks, are not
+// the checks'.
+func TestWebhookCommentDecisions(t *testing.T) {
+	own := []string{WebhookCommentId, NegatedCommentId}
+	for _, g := range []Guard{GuardReadOnly, GuardWriteOnly, GuardOptional} {
+		own = append(own, commentId(string(g)))
+	}
+	for _, id := range webhookGuardCommentIds {
+		own = append(own, id)
+	}
+	unnamed := Disclaimer(0).String()
+	for d := Disclaimer(1); d.String() != unnamed; d++ {
+		own = append(own, commentId(d.String()))
+	}
+
+	messages, err := os.ReadFile("localizations_src/en/messages.yaml")
+	require.NoError(t, err)
+	var ids []string
+	for _, m := range regexp.MustCompile(`(?m)^([a-z0-9-]+-comment):`).FindAllStringSubmatch(string(messages), -1) {
+		if !slices.Contains(own, m[1]) {
+			ids = append(ids, m[1])
+		}
+	}
+	for _, id := range ids {
+		_, ok := webhookKeepsComment[id]
+		require.True(t, ok, "%s: decide in webhookKeepsComment whether a webhook keeps it", id)
+	}
+	for id := range webhookKeepsComment {
+		require.Contains(t, ids, id, "stale webhookKeepsComment entry")
 	}
 }
 
