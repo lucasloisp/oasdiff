@@ -45,5 +45,9 @@ func checkParameterRemoval(opInfo opInfo, param *openapi3.Parameter) (ApiChange,
 	if id == RequestParameterRemovedId {
 		comment = commentId(RequestParameterRemovedId)
 	}
-	return opInfo.NewApiChange(id, append([]any{param.In, param.Name}, extra...), comment), true
+	change := opInfo.NewApiChange(id, append([]any{param.In, param.Name}, extra...), comment)
+	if id == RequestParameterRemovedId && !param.Required {
+		change = change.WithGuards([]Guard{GuardOptional})
+	}
+	return change, true
 }

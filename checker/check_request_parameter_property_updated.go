@@ -28,11 +28,15 @@ func RequestParameterPropertyUpdatedCheck(diffReport *diff.Diff, operationsSourc
 			if prop.property.ReadOnly {
 				return
 			}
-			result = append(result, prop.newChange(
+			change := prop.newChange(
 				RequestParameterPropertyRemovedId,
 				[]any{prop.FullName(), p.location, p.name},
 				"",
-			).WithSources(baseSource, nil))
+			).WithSources(baseSource, nil)
+			if !prop.RequiredInBase() {
+				change = change.WithGuards([]Guard{GuardOptional})
+			}
+			result = append(result, change)
 		})
 
 		p.walkAddedProperties(func(prop paramAddedOrRemovedPropertyInfo) {

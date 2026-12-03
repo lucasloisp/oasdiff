@@ -78,11 +78,11 @@ func RequestPropertyUpdatedCheck(diffReport *diff.Diff, operationsSources diff.O
 			args := append([]any{prop.FullName()}, extra...)
 
 			baseSource := location.PropertySource(operationsSources, info.operationItem.Base, prop.property)
-			result = append(result, prop.newChange(
-				id,
-				args,
-				"",
-			).WithSources(baseSource, nil))
+			change := prop.newChange(id, args, "").WithSources(baseSource, nil)
+			if id == RequestPropertyRemovedId && !prop.RequiredInBase() {
+				change = change.WithGuards([]Guard{GuardOptional})
+			}
+			result = append(result, change)
 		})
 
 		info.walkAddedProperties(func(prop mediaTypeAddedOrRemovedPropertyInfo) {

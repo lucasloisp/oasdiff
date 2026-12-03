@@ -9,17 +9,35 @@ const WebhookCommentId = "webhook-comment"
 // So a webhook's request is judged the way a response is, and its responses
 // the way a request is (#1160).
 //
+// webhookEffects holds the rules whose effect a webhook changes beyond the
+// swap of sides: the request rules whose effect is unknown on the request
+// side but known from the consumer's. Every other such rule keeps its
+// effect, and TestWebhookEffectDecisions records why.
+var webhookEffects = map[string]Effect{
+	// A subscriber may rely on a required property or parameter the provider
+	// sent; GuardOptional nullifies an optional one, which it could not.
+	RequestPropertyRemovedId:          EffectWidens,
+	RequestParameterRemovedId:         EffectWidens,
+	RequestParameterPropertyRemovedId: EffectWidens,
+}
+
 // webhookRule returns rule as it applies to a change in a webhook: on the
-// other side of the wire. A rule on neither side is unchanged. The readOnly
-// and writeOnly transitions are left as they are: those keywords are relative
-// to the API, which owns the data, not to the HTTP message (OpenAPI 3.1.1,
-// "Validating readOnly and writeOnly"), so swapping the sides alone would get
-// several of them wrong.
+// other side of the wire, and with its effect from webhookEffects if it has
+// one there. That effect is the verdict outright, so the guards the rule
+// declares to qualify its endpoint effect do not apply to it. A rule on
+// neither side is unchanged. The readOnly and writeOnly transitions are left
+// as they are: those keywords are relative to the API, which owns the data,
+// not to the HTTP message (OpenAPI 3.1.1, "Validating readOnly and
+// writeOnly"), so swapping the sides alone would get several of them wrong.
 func webhookRule(rule BackwardCompatibilityRule) BackwardCompatibilityRule {
 	if rule.Kind == KindMutability {
 		return rule
 	}
 	rule.Direction = rule.Direction.Reversed()
+	if effect, ok := webhookEffects[rule.Id]; ok {
+		rule.Effect = effect
+		rule.Guards = nil
+	}
 	return rule
 }
 
