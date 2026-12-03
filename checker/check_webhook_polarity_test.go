@@ -51,9 +51,8 @@ func TestWebhookPolarity(t *testing.T) {
 		{checker.RequestPropertyRemovedId, "`note`", checker.WARN, checker.INFO},
 		// a subscriber may not handle the new value
 		{checker.RequestPropertyEnumValueAddedId, "`refunded`", checker.INFO, checker.ERR},
-		// readOnly and writeOnly transitions keep the endpoint's level until
-		// they are judged by who owns the data
-		{checker.RequestRequiredPropertyBecameReadOnlyCheckId, "`createdAt`", checker.WARN, checker.WARN},
+		// readOnly marks a property the provider produces, so it is still sent
+		{checker.RequestRequiredPropertyBecameReadOnlyCheckId, "`createdAt`", checker.WARN, checker.INFO},
 		// parameters and their properties follow the same rule as body properties
 		{checker.RequestParameterRemovedId, "`X-Signature`", checker.WARN, checker.ERR},
 		{checker.RequestParameterRemovedId, "`X-Trace`", checker.WARN, checker.INFO},
@@ -149,5 +148,56 @@ func TestWebhookPolarityRequiredAcrossCompositions(t *testing.T) {
 		{"`parcel/weight`", checker.ERR},
 	} {
 		require.Equal(t, tc.level, changeAt(t, changes, checker.RequestPropertyRemovedId, "webhook:shipmentSent", tc.text).GetLevel(), tc.text)
+	}
+}
+
+// readOnly and writeOnly are relative to the API, which owns the data, not to
+// the HTTP message: the API never sends a writeOnly value, so it is absent
+// from a webhook's request, and a subscriber does not send a readOnly one in
+// its response. Their comments say so in a webhook, also where the guard
+// lowered a level the swap did not change.
+func TestWebhookPolarityVisibilityGuards(t *testing.T) {
+	changes := webhookGuardsChanges(t)
+	l := checker.NewDefaultLocalizer()
+	webhookComment := "The operation is a webhook: the API sends its request and the subscriber receives it, so the request is judged as a response and the responses as a request."
+	writeOnly := "The property is write-only: the API never sends its value, so it does not appear in a webhook request and this change cannot invalidate one."
+	readOnly := "The property is read-only: its value is owned by the API, so a subscriber does not send it and this change cannot invalidate a webhook response."
+
+	for _, tc := range []struct {
+		id, text          string
+		endpoint, webhook checker.Level
+		comment           string
+	}{
+		{checker.RequestPropertyEnumValueAddedId, "`secret`", checker.INFO, checker.INFO, webhookComment + " " + writeOnly},
+		{checker.ResponsePropertyEnumValueRemovedId, "`ack`", checker.INFO, checker.INFO, webhookComment + " " + readOnly},
+		{checker.RequestPropertyTypeChangedId, "`pin`", checker.ERR, checker.INFO, writeOnly},
+	} {
+		require.Equal(t, tc.endpoint, changeAt(t, changes, tc.id, "/tokens", tc.text).GetLevel(), "endpoint %s", tc.text)
+		change := changeAt(t, changes, tc.id, "webhook:tokenIssued", tc.text)
+		require.Equal(t, tc.webhook, change.GetLevel(), "webhook %s", tc.text)
+		require.Equal(t, tc.comment, change.GetComment(l), "webhook %s", tc.text)
+	}
+}
+
+// The API owns the data, so a webhook's request is read out of it and its
+// response written back to it: a required property becoming writeOnly is no
+// longer sent to subscribers, one ceasing to be readOnly could already be
+// sent, and a property of the subscriber's response becoming readOnly may be
+// ignored or rejected.
+func TestWebhookPolarityMutability(t *testing.T) {
+	changes := webhookGuardsChanges(t)
+	for _, tc := range []struct {
+		id, text          string
+		endpoint, webhook checker.Level
+	}{
+		{checker.RequestRequiredPropertyBecameWriteOnlyCheckId, "`email`", checker.INFO, checker.ERR},
+		{checker.RequestOptionalPropertyBecameNonReadOnlyCheckId, "`nickname`", checker.INFO, checker.INFO},
+		{checker.RequestRequiredPropertyBecameNonReadOnly31Id, "`ssn`", checker.INFO, checker.INFO},
+		{checker.ResponseRequiredPropertyBecameReadOnlyId, "`status`", checker.INFO, checker.WARN},
+		{checker.ResponseRequiredPropertyBecameNonWriteOnlyId, "`code`", checker.INFO, checker.INFO},
+		{checker.ResponseOptionalPropertyBecameReadOnlyId, "`note`", checker.INFO, checker.WARN},
+	} {
+		require.Equal(t, tc.endpoint, changeAt(t, changes, tc.id, "/profiles", tc.text).GetLevel(), "endpoint %s", tc.text)
+		require.Equal(t, tc.webhook, changeAt(t, changes, tc.id, "webhook:profileUpdated", tc.text).GetLevel(), "webhook %s", tc.text)
 	}
 }

@@ -25,10 +25,10 @@ var webhookKeepsEffect = map[string]string{
 
 // needsWebhookDecision reports whether a webhook's swap of sides alone does
 // not decide the rule's level: a request rule whose effect is unknown is a
-// warning on either side. The readOnly and writeOnly transitions keep their
-// endpoint level in a webhook, so they need no decision yet.
+// warning on either side. The readOnly and writeOnly transitions are decided
+// in TestWebhookMutabilityLevels instead.
 func needsWebhookDecision(rule BackwardCompatibilityRule) bool {
-	return rule.Direction == DirectionRequest && rule.Effect == EffectUnknown && rule.Kind != KindMutability
+	return rule.Direction == DirectionRequest && rule.Effect == EffectUnknown
 }
 
 func TestWebhookEffectDecisions(t *testing.T) {
@@ -41,10 +41,48 @@ func TestWebhookEffectDecisions(t *testing.T) {
 		require.True(t, changed != kept, "%s: decide whether a webhook changes its effect, in webhookEffects or webhookKeepsEffect", rule.Id)
 	}
 	for id := range webhookEffects {
-		require.True(t, needsWebhookDecision(ruleById()[id]), "%s: webhookEffects is for the rules needsWebhookDecision names", id)
+		rule := ruleById()[id]
+		require.True(t, needsWebhookDecision(rule) || rule.Kind == KindMutability, "%s: webhookEffects is for the rules needsWebhookDecision names and the readOnly and writeOnly transitions", id)
 	}
 	for id := range webhookKeepsEffect {
 		require.True(t, needsWebhookDecision(ruleById()[id]), "%s: stale webhookKeepsEffect entry", id)
+	}
+}
+
+// The API owns the data, so in a webhook writeOnly hides a property from the
+// request the API sends and readOnly from the response a subscriber sends
+// back, and each transition is judged by what it does to the subscriber.
+func TestWebhookMutabilityLevels(t *testing.T) {
+	levels := map[string]struct {
+		level  Level
+		reason string
+	}{
+		RequestOptionalPropertyBecameNonWriteOnlyCheckId: {INFO, "the API may now send an optional property, as response-optional-property-became-not-write-only"},
+		RequestOptionalPropertyBecameWriteOnlyCheckId:    {INFO, "the API stops sending an optional property a subscriber could not rely on, as response-optional-property-became-write-only"},
+		RequestOptionalPropertyBecameReadOnlyCheckId:     {INFO, "readOnly marks a property the API produces, so it still sends it"},
+		RequestOptionalPropertyBecameNonReadOnlyCheckId:  {INFO, "the API could already send the property, as response-optional-property-became-not-read-only"},
+		RequestRequiredPropertyBecameNonWriteOnlyCheckId: {INFO, "the API starts sending a required property, as response-required-property-became-not-write-only"},
+		RequestRequiredPropertyBecameWriteOnlyCheckId:    {ERR, "the API stops sending a required property a subscriber relied on, as response-required-property-became-write-only"},
+		RequestRequiredPropertyBecameReadOnlyCheckId:     {INFO, "readOnly marks a property the API produces, so it still sends it"},
+		RequestRequiredPropertyBecameNonReadOnlyCheckId:  {INFO, "the API already sent the property; judged as a response, narrowing is info"},
+		RequestRequiredPropertyBecameNonReadOnly31Id:     {INFO, "the API already sent the property; judged as a response, narrowing is info"},
+		ResponseOptionalPropertyBecameNonWriteOnlyId:     {INFO, "a subscriber may send the property to the API either way"},
+		ResponseOptionalPropertyBecameWriteOnlyId:        {INFO, "a subscriber may send the property to the API either way"},
+		ResponseOptionalPropertyBecameReadOnlyId:         {WARN, "the API may ignore or reject a property a subscriber sends it, as request-optional-property-became-read-only"},
+		ResponseOptionalPropertyBecameNonReadOnlyId:      {INFO, "a subscriber may now send the property; judged as a request, widening is info"},
+		ResponseRequiredPropertyBecameNonWriteOnlyId:     {INFO, "a subscriber may send a writeOnly property to the API, so it already sent a required one, as request-required-property-became-not-write-only"},
+		ResponseRequiredPropertyBecameWriteOnlyId:        {INFO, "a subscriber may still send a writeOnly property; judged as a request, widening is info"},
+		ResponseRequiredPropertyBecameReadOnlyId:         {WARN, "the API may ignore or reject a property a subscriber sends it, as request-required-property-became-read-only"},
+		ResponseRequiredPropertyBecameNonReadOnlyId: {INFO, "webhooks need OpenAPI 3.1, where required already applied to the readOnly property " +
+			"in what the subscriber sends, so it already sent it"},
+	}
+	for _, rule := range GetAllRules() {
+		if rule.Kind != KindMutability || rule.Direction == DirectionNone {
+			continue
+		}
+		want, ok := levels[rule.Id]
+		require.True(t, ok, "%s: add its webhook level and why", rule.Id)
+		require.Equal(t, want.level, webhookRule(rule).DerivedLevel(), "%s: %s", rule.Id, want.reason)
 	}
 }
 

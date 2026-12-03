@@ -51,11 +51,13 @@ func ResponseRequiredPropertyWriteOnlyReadOnlyCheck(diffReport *diff.Diff, opera
 				if readOnlyDiff.To == true {
 					id = ResponseRequiredPropertyBecameReadOnlyId
 				}
+				// the change is the property becoming or ceasing to be
+				// readOnly, so readOnly cannot excuse it
 				result = append(result, p.newChange(
 					id,
 					[]any{propName, info.responseStatus},
 					"",
-				).WithSources(propBaseSource, propRevisionSource))
+				).withoutGuard(GuardReadOnly).WithSources(propBaseSource, propRevisionSource))
 			}
 		})
 	})

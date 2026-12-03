@@ -217,8 +217,9 @@ func (c ApiChange) GetComment(l Localizer) string {
 	if c.negated {
 		parts = append(parts, l(NegatedCommentId))
 	}
+	inWebhook := strings.HasPrefix(c.Path, webhookPathPrefix)
 	for _, g := range c.guards {
-		parts = append(parts, l(commentId(string(g))))
+		parts = append(parts, l(guardCommentId(g, inWebhook)))
 	}
 	return strings.Join(parts, " ")
 }

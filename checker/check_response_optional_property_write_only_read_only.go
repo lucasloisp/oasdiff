@@ -36,11 +36,13 @@ func ResponseOptionalPropertyWriteOnlyReadOnlyCheck(diffReport *diff.Diff, opera
 				if writeOnlyDiff.To == true {
 					id = ResponseOptionalPropertyBecameWriteOnlyId
 				}
+				// the change is the property becoming or ceasing to be
+				// writeOnly, so writeOnly cannot excuse it
 				result = append(result, p.newChange(
 					id,
 					[]any{propName, info.responseStatus},
 					"",
-				).WithSources(propBaseSource, propRevisionSource))
+				).withoutGuard(GuardWriteOnly).WithSources(propBaseSource, propRevisionSource))
 			}
 
 			if readOnlyDiff := p.propertyDiff.ReadOnlyDiff; readOnlyDiff != nil {
@@ -49,11 +51,13 @@ func ResponseOptionalPropertyWriteOnlyReadOnlyCheck(diffReport *diff.Diff, opera
 				if readOnlyDiff.To == true {
 					id = ResponseOptionalPropertyBecameReadOnlyId
 				}
+				// the change is the property becoming or ceasing to be
+				// readOnly, so readOnly cannot excuse it
 				result = append(result, p.newChange(
 					id,
 					[]any{propName, info.responseStatus},
 					"",
-				).WithSources(propBaseSource, propRevisionSource))
+				).withoutGuard(GuardReadOnly).WithSources(propBaseSource, propRevisionSource))
 			}
 		})
 	})

@@ -22,6 +22,20 @@ paths:
       responses:
         "200":
           description: OK
+  /tokens:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Token'
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ack'
   /shipments:
     post:
       requestBody:
@@ -32,6 +46,20 @@ paths:
       responses:
         "200":
           description: OK
+  /profiles:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Profile'
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileAck'
 webhooks:
   orderUpdated:
     post:
@@ -52,6 +80,20 @@ webhooks:
       responses:
         "200":
           description: OK
+  tokenIssued:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Token'
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ack'
   shipmentSent:
     post:
       requestBody:
@@ -62,6 +104,20 @@ webhooks:
       responses:
         "200":
           description: OK
+  profileUpdated:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Profile'
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileAck'
 components:
   schemas:
     Order:
@@ -76,6 +132,15 @@ components:
         kind: {type: string}
     MetaRequired:
       required: []
+    Token:
+      type: object
+      properties:
+        secret: {type: string, writeOnly: true, enum: [a, b, c]}
+        pin: {type: integer, writeOnly: true}
+    Ack:
+      type: object
+      properties:
+        ack: {type: string, readOnly: true, enum: [x]}
     Shipment:
       type: object
       properties:
@@ -114,3 +179,17 @@ components:
         - properties:
             size: {const: small}
         - required: [weight]
+    Profile:
+      type: object
+      required: [email, ssn]
+      properties:
+        email: {type: string, writeOnly: true}
+        nickname: {type: string}
+        ssn: {type: string}
+    ProfileAck:
+      type: object
+      required: [status, code]
+      properties:
+        status: {type: string, readOnly: true}
+        code: {type: string}
+        note: {type: string, readOnly: true}

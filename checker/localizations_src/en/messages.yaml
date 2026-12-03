@@ -379,6 +379,8 @@ write-only-comment: "The property is write-only, so it never appears in response
 negated-comment: "The schema is under `not`, which reverses the effect of the change."
 webhook-comment: "The operation is a webhook: the API sends its request and the subscriber receives it, so the request is judged as a response and the responses as a request."
 optional-comment: "The element was optional, so a consumer could not rely on it and its removal cannot break one."
+read-only-webhook-comment: "The property is read-only: its value is owned by the API, so a subscriber does not send it and this change cannot invalidate a webhook response."
+write-only-webhook-comment: "The property is write-only: the API never sends its value, so it does not appear in a webhook request and this change cannot invalidate one."
 required-in-requests-comment: "In OpenAPI 3.1 and later, required applies to a read-only property in requests too, so clients already send it and this change cannot invalidate a request."
 response-property-all-of-added: added %s to the %s response property `allOf` list for the response status %s
 response-property-all-of-removed: removed %s from the %s response property `allOf` list for the response status %s
