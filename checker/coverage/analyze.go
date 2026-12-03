@@ -1,6 +1,7 @@
 package coverage
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/oasdiff/oasdiff/checker/metaschema"
@@ -57,7 +58,7 @@ func decide(edit metaschema.Edit, claims []claimant) Edit {
 		return row
 	}
 
-	if reason, ok := metaschema.NonContractReason(edit); ok {
+	if reason, ok := matchNonContract(edit); ok {
 		row.Status = NonContract
 		row.Reason = reason
 		return row
@@ -70,21 +71,22 @@ func decide(edit metaschema.Edit, claims []claimant) Edit {
 		// only an open waiver implies a missing check; the other categories
 		// say the edit is handled elsewhere
 		if waiver.Category == CategoryOpen {
-			row.SuggestedId = suggestId(edit)
+			row.SuggestedId = suggestId(judged(edit))
 		}
 		return row
 	}
 
 	row.Status = Uncovered
-	row.SuggestedId = suggestId(edit)
+	row.SuggestedId = suggestId(judged(edit))
 	return row
 }
 
-// claimingChecks returns the ids of the checks whose claims cover the edit.
+// claimingChecks returns the ids of the checks whose claims cover the edit
+// or, inside a webhook, the same edit in a path (see candidates).
 func claimingChecks(edit metaschema.Edit, claims []claimant) []string {
 	var ids []string
 	for _, c := range claims {
-		if c.claim.Matches(edit) {
+		if slices.ContainsFunc(candidates(edit), c.claim.Matches) {
 			ids = append(ids, c.id)
 		}
 	}

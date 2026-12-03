@@ -79,6 +79,8 @@ Values of the same dimension are combined with OR, different dimensions with AND
 - `uncovered` — no check and no waiver (the build fails in this state, so the listing is normally empty)
 - `non-contract` — the edit cannot change which payloads are valid, so no check is expected
 
+oasdiff runs the path checks over each modified webhook, so an edit inside a webhook is decided as the same edit in a path is: it lists the checks that claim the path edit, or the reason none are expected. Only adding or removing a webhook is decided at its own location.
+
 Available tags, by dimension:
 
 - status: `covered`, `uncovered`, `waived`, `non-contract`
@@ -100,7 +102,7 @@ oasdiff checks changelog coverage --id request-body-max-set
 oasdiff checks changelog coverage --patterns
 
 KIND         PATTERN                                       EDITS REASON
-waiver       webhooks.**                                   2353  webhooks are diffed (WebhooksDiff) but checkers only ...
+waiver       components.**                                 4918  edits to component definitions surface as diffs at every ...
 non-contract **.servers.**                                 84    server URLs are deployment metadata, not part of the ...
 ```
 
